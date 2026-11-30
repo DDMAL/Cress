@@ -7,7 +7,8 @@
     "start": "http-server dev/server/ -p 9000",
     "build": "rm -rf dev/server/Cress-gh && webpack --config webpack.config.js && cp -R assets src/workers dev/server/Cress-gh",
     "bundle:pages": "rm -rf gh-pages/Cress/Cress-gh && webpack --config webpack.pages-config.js && cp -R assets src/workers gh-pages/Cress/Cress-gh",
-    "build:k8s": "rm -rf dev/server/Cress-gh && webpack --config webpack.k8s-config.js && cp -R assets src/workers dev/server/Cress-gh"
+    "build:k8s": "rm -rf dev/server/Cress-gh && webpack --config webpack.k8s-config.js && cp -R assets src/workers dev/server/Cress-gh",
+    "lint": "eslint ."
   },
   "repository": "https://github.com/DDMAL/Cress.git",
   "author": {
@@ -33,10 +34,12 @@
     "uuid": "^14.0.3"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^22",
     "@types/papaparse": "^5.5.2",
     "@types/pouchdb": "^6.4.2",
-    "eslint": "^9.6.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
     "http-server": "^14.1.1",
     "node-polyfill-webpack-plugin": "^4.1.0",
     "papaparse": "^5.7.1",
@@ -44,6 +47,7 @@
     "prettier": "^3.10.1",
     "ts-loader": "^9.6.2",
     "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
     "webpack": "^5.112.2",
     "webpack-cli": "^7.3.1"
   }
