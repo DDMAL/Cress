@@ -136,11 +136,9 @@ function openEditorTab(id: string, isSample: boolean) {
  * @param entry
  */
 function openFile(entry: IFile) {
-  const documentType = entry.metadata['document'];
-  if (typeof documentType !== undefined) {
-    const isSample = documentType === 'sample';
-    openEditorTab(entry.id, isSample);
-  }
+  // Samples carry metadata.document === 'sample'; uploads have no such key.
+  const isSample = entry.metadata['document'] === 'sample';
+  openEditorTab(entry.id, isSample);
 }
 
 /**
@@ -545,7 +543,7 @@ function emptyTrashHandler() {
  * Note: better not to change the order
  */
 function updateActionBarButtons() {
-  // inside ./Samples or selecting the samples folder
+  // inside ./Samples or selecting the samples folder
   if (
     state.getParentFolder().metadata['immutable'] ||
     (state.getSelectedEntries()[0] &&
@@ -1487,7 +1485,7 @@ function generateRootTree(
 function showContextMenu(view: string, clientX: number, clientY: number) {
   switch (view) {
     // Context menu options when files/folders are right-clicked
-    case 'selection-options':
+    case 'selection-options': {
       // Need to determine selection category before displaying options
       const numberOfSelectedFiles = state.getSelectedFiles().length;
       const numberOfSelectedFolders = state.getSelectedFolders().length;
@@ -1568,6 +1566,7 @@ function showContextMenu(view: string, clientX: number, clientY: number) {
         setContextMenuItemsEventListeners('multi-folder-options');
       }
       break;
+    }
 
     // Default context menu (righ-clicking on dashboard background)
     default:

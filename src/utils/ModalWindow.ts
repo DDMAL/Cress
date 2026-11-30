@@ -96,32 +96,16 @@ export class ModalWindow implements ModalWindowInterface {
     ).forEach((elem) => {
       elem.classList.remove('visible');
     });
-    switch (this.modalWindowView) {
-      case ModalWindowView.HOTKEYS:
-        // set up and diplay hotkey modal content
-        document
-          .getElementById('cress-modal-window-content-hotkeys')
-          .classList.add('visible');
-
-      case ModalWindowView.DOCUMENT_UPLOAD:
-      // add function to pairing button
-      // break;
-
-      case ModalWindowView.MOVE_TO:
-
-      // break;
-      case ModalWindowView.NEW_FOLDER:
-
-      case ModalWindowView.NEW_FILE:
-
-      case ModalWindowView.RENAME:
-
-      default:
-        document.getElementById('cress-modal-window-container').style.display =
-          'flex';
-        this.focusModalWindow();
-        break;
+    // Every view falls through to showing the container; only HOTKEYS needs
+    // its content revealed here (other views set their content elsewhere).
+    if (this.modalWindowView === ModalWindowView.HOTKEYS) {
+      document
+        .getElementById('cress-modal-window-content-hotkeys')
+        .classList.add('visible');
     }
+    document.getElementById('cress-modal-window-container').style.display =
+      'flex';
+    this.focusModalWindow();
     // make sure user can't scroll when modal is open
     document.body.style.overflowX = 'hidden';
     document.body.style.overflowY = 'hidden';

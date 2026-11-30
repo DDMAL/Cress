@@ -7,7 +7,6 @@ class UploadFileManager {
   private allFiles = new Map<string, { file: File; count: number }>();
   private docs = new Array<doc>(); // filename, type
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
   private constructor() {}
 
   public static getInstance(): UploadFileManager {
