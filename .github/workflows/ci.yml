@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    # main runs these checks through build-deploy.yml (workflow_call),
+    # so they gate the deploy instead of running twice.
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Type-check
+        run: npx tsc --noEmit -p .
+
+      - name: Check formatting
+        run: npx prettier --check "**/*.ts" "**/*.css" "**/*.html" "*.js" "**/*.js"
+
+      - name: Build (k8s production bundle)
+        run: yarn build:k8s
