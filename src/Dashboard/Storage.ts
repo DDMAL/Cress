@@ -1,7 +1,7 @@
 import PouchDB from 'pouchdb';
 import { AllDocs, Doc, UploadsInfo } from '../Types';
 import * as Papa from 'papaparse';
-import * as mammoth from 'mammoth/mammoth.browser';
+import * as mammoth from 'mammoth';
 
 export const db = new PouchDB('Cress-User-Storage');
 
