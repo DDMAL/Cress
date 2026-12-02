@@ -46,7 +46,7 @@ export const multiFileOptions = `<div id="cm-open-btn" class="context-menu-item-
 
 // If 1 or more files and 1 or more folders are selected
 export const folderAndFileOptions = `<div id="cm-remove-btn" class="context-menu-item-wrapper">
-        <div class="context-menu-item">Delete</div>
+        <div class="context-menu-item">Move to Trash</div>
         <img class="context-menu-item-icon" src="${__ASSET_PREFIX__}assets/img/remove-doc.svg">
     </div>
     <div id="cm-move-btn" class="context-menu-item-wrapper">
