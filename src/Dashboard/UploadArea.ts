@@ -10,22 +10,24 @@ async function handleUploadUpdate(
   const spinner = document.querySelector('#uploading_spinner');
   spinner.classList.add('visible');
 
-  handleUploadAllDocuments(currentFolder)
-    .then(() => {
-      setTimeout(async () => {
-        await updateDashboard();
-        spinner.classList.remove('visible');
-        modalWindow.hideModalWindow();
-      }, 2000);
-    })
-    .catch((error) => {
-      console.log('One or more uploads rejected: ', error);
-      setTimeout(async () => {
-        await updateDashboard();
-        spinner.classList.remove('visible');
-        modalWindow.hideModalWindow();
-      }, 2000);
-    });
+  const results = await handleUploadAllDocuments(currentFolder);
+  const failed = results.filter((result) => result.error);
+  failed.forEach(({ name, error }) =>
+    console.error(`Upload failed: ${name}`, error),
+  );
+
+  setTimeout(async () => {
+    await updateDashboard();
+    spinner.classList.remove('visible');
+    modalWindow.hideModalWindow();
+    if (failed.length > 0) {
+      window.alert(
+        `The following files could not be uploaded:\n\n${failed
+          .map(({ name, error }) => `${name}: ${error.message}`)
+          .join('\n')}`,
+      );
+    }
+  }, 2000);
 }
 
 export function InitUploadArea(currentFolder: IFolder): void {

@@ -57,53 +57,71 @@ async function parseCSV(file: File): Promise<any[]> {
   });
 }
 
+// A plain async function (not `new Promise(async ...)`), so any parse error
+// rejects the returned promise instead of leaving the upload hanging.
 async function parseXLSX(file: File): Promise<any[]> {
-  return new Promise(async (resolve, reject) => {
-    const ExcelJS = require('exceljs');
-    const workbook = new ExcelJS.Workbook();
-    const data = await workbook.xlsx.load(file.arrayBuffer());
-    // to json
-    let worksheet = data.worksheets[0];
-    let headerNames = [];
-    // TODO: enhance performance, get rid of loop
-    worksheet.eachRow({ includeEmpty: true }, function (row, rowNumber) {
-      if (rowNumber === 1) {
-        row.values.forEach((header) => {
-          headerNames.push(header.toString());
-        });
-      }
-    });
-    let rows = [];
-    worksheet.eachRow({ includeEmpty: true }, function (row, rowNumber) {
-      if (rowNumber !== 1) {
-        let rowData = {};
-        row.values.forEach((cell, cellNumber) => {
-          let headerKey = headerNames[cellNumber - 1];
-          if (cell) {
-            rowData[headerKey] = cell.toString();
-          } else {
-            rowData[headerKey] = '';
-          }
-        });
-        rows.push(rowData);
-      }
-    });
-    let imageHeader = headerNames.find((header) => header.includes('image'));
-    for (const image of worksheet.getImages()) {
-      // fetch the media item with the data
-      const img = workbook.model.media.find((m) => m.index === image.imageId);
-      const base64 = img.buffer.toString('base64');
-      const dataUrl = `data:${img.type};base64,${base64}`;
-      rows[image.range.tl.nativeRow - 1][imageHeader] = dataUrl;
+  const ExcelJS = require('exceljs');
+  const workbook = new ExcelJS.Workbook();
+  let data;
+  try {
+    data = await workbook.xlsx.load(await file.arrayBuffer());
+  } catch (error) {
+    console.error(error);
+    throw new Error('Not a valid Excel (.xlsx) file');
+  }
+  // to json
+  const worksheet = data.worksheets[0];
+  if (!worksheet) {
+    throw new Error('The spreadsheet has no worksheets');
+  }
+  const headerNames = [];
+  // TODO: enhance performance, get rid of loop
+  worksheet.eachRow({ includeEmpty: true }, function (row, rowNumber) {
+    if (rowNumber === 1) {
+      row.values.forEach((header) => {
+        headerNames.push(header.toString());
+      });
     }
-    resolve([headerNames, rows]);
   });
+  const rows = [];
+  worksheet.eachRow({ includeEmpty: true }, function (row, rowNumber) {
+    if (rowNumber !== 1) {
+      const rowData = {};
+      row.values.forEach((cell, cellNumber) => {
+        const headerKey = headerNames[cellNumber - 1];
+        if (cell) {
+          rowData[headerKey] = cell.toString();
+        } else {
+          rowData[headerKey] = '';
+        }
+      });
+      rows.push(rowData);
+    }
+  });
+  const imageHeader = headerNames.find((header) => header.includes('image'));
+  for (const image of worksheet.getImages()) {
+    // An image needs an image column and must sit in a data row (not the
+    // header row) to be attached; skip it otherwise instead of crashing.
+    const row = rows[image.range.tl.nativeRow - 1];
+    if (!imageHeader || !row) continue;
+    // fetch the media item with the data
+    const img = workbook.model.media.find((m) => m.index === image.imageId);
+    if (!img) continue;
+    const base64 = img.buffer.toString('base64');
+    row[imageHeader] = `data:${img.type};base64,${base64}`;
+  }
+  return [headerNames, rows];
 }
 
 export async function parseWORD(arrayBuffer: ArrayBuffer): Promise<any[]> {
   return new Promise((resolve, reject) => {
     mammoth
       .convertToHtml({ arrayBuffer: arrayBuffer })
+      .catch((error) => {
+        // Corrupt files and legacy binary .doc files fail here.
+        console.error(error);
+        throw new Error('Not a valid Word (.docx) file');
+      })
       .then(function (result) {
         let html = result.value;
         let messages = result.messages;
@@ -114,6 +132,9 @@ export async function parseWORD(arrayBuffer: ArrayBuffer): Promise<any[]> {
         let doc = parser.parseFromString(html, 'text/html');
         // extract tables
         let table = doc.getElementsByTagName('table')[0];
+        if (!table) {
+          throw new Error('No table found in the Word document');
+        }
         let headerElements = table
           .getElementsByTagName('tr')[0]
           .getElementsByTagName('td');
@@ -166,24 +187,22 @@ export async function parseWORD(arrayBuffer: ArrayBuffer): Promise<any[]> {
   });
 }
 
-export function createJson(file: File, type: string): Promise<Blob> {
-  return new Promise(async (resolve) => {
-    let headers: string[], data: any[];
-    if (type === 'csv') {
-      [headers, data] = await parseCSV(file);
-    } else if (type === 'xlsx') {
-      [headers, data] = await parseXLSX(file);
-    } else if (type === 'doc' || type === 'docx') {
-      let arrayBuffer = await file.arrayBuffer();
-      [headers, data] = await parseWORD(arrayBuffer);
-    } else {
-      console.error('Unsupported file format');
-      return;
-    }
-    const jsonBlob = new Blob([JSON.stringify([headers, ...data], null, 2)], {
-      type: 'application/json',
-    });
-    resolve(jsonBlob);
+// A plain async function: a parse error (or an unsupported type) rejects the
+// returned promise, so the upload can report it instead of hanging forever.
+export async function createJson(file: File, type: string): Promise<Blob> {
+  let headers: string[], data: any[];
+  if (type === 'csv') {
+    [headers, data] = await parseCSV(file);
+  } else if (type === 'xlsx') {
+    [headers, data] = await parseXLSX(file);
+  } else if (type === 'doc' || type === 'docx') {
+    const arrayBuffer = await file.arrayBuffer();
+    [headers, data] = await parseWORD(arrayBuffer);
+  } else {
+    throw new Error(`Unsupported file type: .${type}`);
+  }
+  return new Blob([JSON.stringify([headers, ...data], null, 2)], {
+    type: 'application/json',
   });
 }
 

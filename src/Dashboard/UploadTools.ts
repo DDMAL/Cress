@@ -49,25 +49,36 @@ function createUploadingItem(filename: string): HTMLDivElement {
   return container;
 }
 
+export interface UploadResult {
+  name: string;
+  error?: Error;
+}
+
+/**
+ * Uploads every queued document. Each file settles independently, so one bad
+ * file no longer blocks (or hides) the others; failures are returned with
+ * their reason for the caller to report.
+ */
 export async function handleUploadAllDocuments(
   currentFolder: IFolder,
-): Promise<unknown> {
-  const promises = fm
-    .getDocs()
-    .map(async ([name, file, type]: [string, File, string]) => {
-      const id = uuidv4();
-      return await uploadDoc(id, name, file, type, currentFolder);
-    });
+): Promise<UploadResult[]> {
+  const docs = fm.getDocs();
+  fm.clear();
 
-  promises.map((p) =>
-    Promise.resolve(p).then(
-      (value) => ({ status: 'fulfilled', value }),
-      (reason) => ({ status: 'rejected', reason }),
+  // Settle each upload on its own (Promise.allSettled is ES2020; tsconfig
+  // targets ES2017).
+  return Promise.all(
+    docs.map(([name, file, type]) =>
+      uploadDoc(uuidv4(), name, file, type, currentFolder).then(
+        (succeeded): UploadResult =>
+          succeeded ? { name } : { name, error: new Error('Could not save') },
+        (reason): UploadResult => ({
+          name,
+          error: reason instanceof Error ? reason : new Error(String(reason)),
+        }),
+      ),
     ),
   );
-
-  fm.clear();
-  return Promise.all(promises);
 }
 
 async function uploadDoc(
