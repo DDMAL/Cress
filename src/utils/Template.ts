@@ -15,12 +15,6 @@ async function setBody(cressView: CressView): Promise<void> {
   document.getElementById('filename').innerText = cressView.name;
   document.title = cressView.name;
 
-  // hotkey btn onclick event listener
-  // document.getElementById('navbar-item-hotkeys').addEventListener('click', function() {
-  //   cressView.modal.setModalWindowView(ModalWindowView.HOTKEYS);
-  //   cressView.modal.openModalWindow();
-  // });
-
   // set initial saved status
   const indicator = document.querySelector<HTMLDivElement>('#file-saved');
   indicator.setAttribute('src', `${__ASSET_PREFIX__}assets/img/saved-icon.svg`);

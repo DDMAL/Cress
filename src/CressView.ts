@@ -1,5 +1,5 @@
 import setBody from './utils/Template';
-import { ModalWindow } from './utils/ModalWindow';
+import { ModalWindow, ModalWindowView } from './utils/ModalWindow';
 import { CressTable } from './Editor/CressTable';
 import { ModalWindowInterface } from './Interfaces';
 import { listenUnsavedChanges } from './utils/Unsaved';
@@ -47,6 +47,12 @@ class CressView {
       .then(() => {
         // load the components
         this.modal = new ModalWindow();
+        document
+          .getElementById('navbar-item-hotkeys')
+          ?.addEventListener('click', () => {
+            this.modal.setModalWindowView(ModalWindowView.HOTKEYS);
+            this.modal.openModalWindow();
+          });
         listenUnsavedChanges();
 
         document.getElementById('loading').style.display = 'none';

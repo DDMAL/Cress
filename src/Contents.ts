@@ -1,124 +1,42 @@
+// Keys shown in Help > Hotkeys. Every entry was checked against the editor
+// (Handsontable 14 + Cress's own Ctrl/Cmd+S handler); keep it that way when
+// adding keys. Handsontable maps Ctrl to Cmd on macOS.
+const key = (k: string): string => `<div class="hotkey-entry">${k}</div>`;
+const combo = (...keys: string[]): string => keys.map(key).join('<div>+</div>');
+const entry = (combos: string[], description: string): string => `
+            <div class="hotkey-entry-container">
+                <div class="hotkey-container">${combos.join('<div>or</div>')}</div>
+                <div class="hotkey-entry-description">${description}</div>
+            </div>`;
+const section = (title: string, entries: string[]): string => `
+        <div class="hotkey-subcategory-container">
+            <div class="hotkey-subcategory-title">${title}</div>${entries.join('')}
+        </div>`;
+
 /**
  * HTML for Hotkeys modal window
  */
 export const hotkeysModal = `
-    <div class="neon-modal-window-content" id="neon-modal-window-content-hotkeys">
-        <!-- "Display" hotkeys -->
-        <div class="hotkey-subcategory-container">
-            <div class="hotkey-subcategory-title">Display</div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">Shift</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">+</div>
-                </div>
-                <div class="hotkey-entry-description">Zoom In</div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">Shift</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">-</div>
-                </div>
-                <div class="hotkey-entry-description">Zoom Out</div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">0</div>
-                </div>
-                <div class="hotkey-entry-description">Zoom Reset</div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">h</div>
-                </div>
-                <div class="hotkey-entry-description">Hide Glyph</div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">Shift</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">T</div>
-                </div>
-                <div class="hotkey-entry-description">Scroll To Syllable Text</div>
-            </div>
-        </div>
-
-        <!-- "Edit" hotkeys -->
-        <div class="hotkey-subcategory-container">
-            <div class="hotkey-subcategory-title">Edit</div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">Ctrl</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">z</div>
-                    <div>or</div>
-                    <div class="hotkey-entry">⌘</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">z</div>
-                </div>
-                <div class="hotkey-entry-description">Undo</div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">Ctrl</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">Shift</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">z</div>
-                    <div>or</div>
-                    <div class="hotkey-entry">⌘</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">Shift</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">z</div>
-                </div>
-                <div class="hotkey-entry-description">Redo</div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">q/w/e/r/t/y</div>
-                </div>
-                <div class="hotkey-entry-description">
-                    Highlight by Staff/Syllable/Neume/LayerElement/Selection/Off
-                </div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">1/2/3/4/5/6</div>
-                </div>
-                <div class="hotkey-entry-description">
-                    Select by Syllable/Neume/Neume Component/Staff/Layer Element/BBox
-                </div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">Shift</div>
-                    <div>+</div>
-                    <div class="hotkey-entry">Number</div>
-                </div>
-                <div class="hotkey-entry-description">
-                    Begin Insert for the <i>nth</i> option in the selected tab
-                </div>
-            </div>
-        </div>
-
-        <!-- "Other" hotkeys -->
-        <div class="hotkey-subcategory-container">
-            <div class="hotkey-subcategory-title">Other</div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">s</div>
-                </div>
-                <div class="hotkey-entry-description">Save File</div>
-            </div>
-            <div class="hotkey-entry-container">
-                <div class="hotkey-container">
-                    <div class="hotkey-entry">Esc</div>
-                </div>
-                <div class="hotkey-entry-description">Return to Edit Mode</div>
-            </div>
-        </div>
+    <div class="cress-modal-window-content" id="cress-modal-window-content-hotkeys">${[
+      section('File', [entry([combo('Ctrl/Cmd', 'S')], 'Save')]),
+      section('Editing a cell', [
+        entry([key('Enter'), key('F2')], 'Edit the selected cell'),
+        entry([key('Enter')], 'Finish editing and move down'),
+        entry([key('Esc')], 'Cancel editing'),
+        entry(
+          [combo('Alt', 'Enter'), combo('Ctrl/Cmd', 'Enter')],
+          'New line inside a cell',
+        ),
+        entry([key('Delete'), key('Backspace')], 'Clear the selected cells'),
+      ]),
+      section('Table', [
+        entry([combo('Ctrl/Cmd', 'Z')], 'Undo'),
+        entry([combo('Ctrl/Cmd', 'Shift', 'Z')], 'Redo'),
+        entry([combo('Ctrl/Cmd', 'C')], 'Copy'),
+        entry([combo('Ctrl/Cmd', 'X')], 'Cut'),
+        entry([combo('Ctrl/Cmd', 'V')], 'Paste'),
+      ]),
+    ].join('')}
     </div>`;
 
 export const errorLogsPanelContents = `<div class="panel-heading" id="errorLogHeading">
