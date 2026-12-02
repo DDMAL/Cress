@@ -62,6 +62,12 @@ export class ImageTools {
   ) {
     Handsontable.dom.empty(td);
 
+    // Files exported from older tools store "no image" as the literal text
+    // "[]"; treat it (and whitespace) like an empty cell so the upload control
+    // shows. The cell value itself is left untouched.
+    const trimmed = typeof value === 'string' ? value.trim() : value;
+    if (trimmed === '[]' || trimmed === '') value = null;
+
     if (value && (value.includes('http') || value.includes('base64'))) {
       const container = document.createElement('div');
       container.classList.add('img-cell-container');
