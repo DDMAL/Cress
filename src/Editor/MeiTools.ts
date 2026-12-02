@@ -39,7 +39,7 @@ export class MeiTools {
             prop === MEI_PROP && oldValue !== newValue,
         )
         .map(([, , , newValue]) => newValue);
-      this.validate(edited);
+      this.validate(edited, true);
     });
     // Removing or adding rows changes the set of values the status covers.
     table.addHook('afterRemoveRow', () => this.validate());
@@ -57,9 +57,10 @@ export class MeiTools {
 
   /**
    * Validate every value that has no result yet and is not already being
-   * validated. `first` values are placed at the front of the batch.
+   * validated. `first` values are placed at the front of the batch; with
+   * `priority` (edits) the batch goes ahead of validation already queued.
    */
-  private validate(first: unknown[] = []): void {
+  private validate(first: unknown[] = [], priority = false): void {
     const pending = [
       ...new Set([...first.map(meiKey), ...this.currentValues()]),
     ].filter(
@@ -77,7 +78,7 @@ export class MeiTools {
         this.table?.render();
         this.refreshStatus();
       };
-      this.validationTools.validateMany(pending).then((results) => {
+      this.validationTools.validateMany(pending, priority).then((results) => {
         results.forEach((result, key) => this.results.set(key, result));
         settle();
       }, settle);
