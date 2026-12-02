@@ -93,13 +93,11 @@ export class CressTable {
       Notification.queueNotification('Failed to extract image data', 'error');
     }
 
-    // Process mei data
-    let inputMeiHeader = inputHeader.find((header) =>
+    // Check for mei data (validated once the table is created)
+    const inputMeiHeader = inputHeader.find((header) =>
       header.toLowerCase().includes('mei'),
     );
-    if (inputMeiHeader) {
-      this.meiTools.initMeiData(inputMeiHeader, body);
-    } else {
+    if (!inputMeiHeader) {
       Notification.queueNotification('Failed to extract MEI data', 'error');
     }
 
@@ -348,10 +346,7 @@ export class CressTable {
   }
 
   private initValidationListener() {
-    this.meiTools.validateMei(this.table, 'afterLoadData');
-    this.table.addHook('afterChange', (changes, _) => {
-      this.meiTools.validateMei(this.table, 'afterChange', changes);
-    });
+    this.meiTools.attach(this.table);
   }
 
   // === HIERARCHICAL FILTER ===

@@ -1,5 +1,8 @@
 import { validationStatus } from '../Types';
 
+/** Result of validating one MEI snippet. */
+export type MeiResult = { isValid: boolean; errorMsg: string | null };
+
 /**
  * Update the UI with the validation results. Called when the WebWorker finishes validating.
  */
@@ -32,57 +35,66 @@ export function updateStatus(
   }
 }
 
+async function fetchText(path: string): Promise<string> {
+  const response = await fetch(__ASSET_PREFIX__ + path);
+  if (!response.ok) {
+    throw new Error(`Could not load ${path} (HTTP ${response.status})`);
+  }
+  return response.text();
+}
+
+function formatErrors(errors: string[]): string {
+  return errors.map((line) => line + '\n').join('');
+}
+
 export class ValidationTools {
-  private schemaPromise: Promise<string> | null = null;
-  private templatePromise: Promise<string> | null = null;
+  private resources: Promise<{ schema: string; template: string }> | null =
+    null;
 
   constructor() {
-    this.fetchSchemaAndTemplate();
+    // Start downloading the schema early; a failure is reported by the first
+    // validateMany() call instead of as an unhandled rejection here.
+    this.loadResources().catch(() => {});
   }
 
-  private async fetchSchemaAndTemplate(): Promise<void> {
-    this.schemaPromise = fetch(
-      __ASSET_PREFIX__ + 'assets/validation/mei-all.rng',
-    ).then((response) => response.text());
-    this.templatePromise = fetch(
-      __ASSET_PREFIX__ + 'assets/validation/mei_template.mei',
-    ).then((response) => response.text());
+  private loadResources(): Promise<{ schema: string; template: string }> {
+    if (this.resources === null) {
+      this.resources = Promise.all([
+        fetchText('assets/validation/mei-all.rng'),
+        fetchText('assets/validation/mei_template.mei'),
+      ]).then(([schema, template]) => ({ schema, template }));
+    }
+    return this.resources;
   }
 
   /**
-   * MEI validation function
+   * Validate several MEI snippets.
+   *
+   * Resolves with a result for every value that could be checked. A value is
+   * left out of the map when its validation could not run (e.g. the worker
+   * crashed), so the caller never shows a user error for a tool failure.
+   * Rejects only when validation is unavailable altogether (the schema or the
+   * template could not be loaded).
    */
-  public meiValidator(value: string): Promise<[boolean, string | null]> {
-    return new Promise(async (resolve) => {
-      if (this.schemaPromise === null || this.templatePromise === null) {
-        await this.fetchSchemaAndTemplate();
-      }
-
-      try {
-        const schema = await this.schemaPromise;
-        const meiTemplate = await this.templatePromise;
-
-        const errors = await this.validateMEI(value, schema, meiTemplate);
-        if (errors == null) {
-          resolve([true, null]);
-        } else {
-          let log = '';
-          errors.forEach((line) => {
-            log += line + '\n';
-          });
-          resolve([false, log]);
-        }
-      } catch (e) {
-        resolve([false, 'Failed to validate MEI']);
-      }
-    });
+  public async validateMany(values: string[]): Promise<Map<string, MeiResult>> {
+    const { schema, template } = await this.loadResources();
+    const results = new Map<string, MeiResult>();
+    await Promise.all(
+      values.map((value) =>
+        this.validateOne(value, schema, template).then((result) => {
+          if (result) results.set(value, result);
+        }),
+      ),
+    );
+    return results;
   }
 
-  private validateMEI(
+  /** Resolves with null when the validation itself failed. */
+  private validateOne(
     value: string,
     schema: string,
     meiTemplate: string,
-  ): Promise<string[]> {
+  ): Promise<MeiResult | null> {
     return new Promise((resolve) => {
       try {
         const parser = new DOMParser();
@@ -92,38 +104,39 @@ export class ValidationTools {
         const userDoc = parser.parseFromString(wrappedValue, 'text/xml');
         const parseError = userDoc.querySelector('parsererror');
         if (parseError) {
-          resolve([parseError.textContent || 'Malformed XML']);
+          resolve({
+            isValid: false,
+            errorMsg: formatErrors([parseError.textContent || 'Malformed XML']),
+          });
           return;
         }
 
         const meiDoc = parser.parseFromString(meiTemplate, 'text/xml');
-        const mei = meiDoc.documentElement;
-
-        const layer = mei.querySelector('layer');
+        const layer = meiDoc.documentElement.querySelector('layer');
         layer.innerHTML = value;
-        const serializer = new XMLSerializer();
-        const toBeValidated = serializer.serializeToString(meiDoc);
+        const toBeValidated = new XMLSerializer().serializeToString(meiDoc);
 
-        /**
-         * TODO: optimize performance
-         * use id to track each worker request
-         */
         const worker = new Worker(
           __ASSET_PREFIX__ + 'workers/ValidationWorker.js',
         );
-
-        worker.postMessage({
-          mei: toBeValidated,
-          schema: schema,
-        });
-
-        worker.onmessage = (message: { data: string[] }) => {
-          const errors = message.data;
-          resolve(errors);
+        worker.onmessage = (message: { data: string[] | null }) => {
           worker.terminate();
+          const errors = message.data;
+          resolve(
+            !errors || errors.length === 0
+              ? { isValid: true, errorMsg: null }
+              : { isValid: false, errorMsg: formatErrors(errors) },
+          );
         };
+        worker.onerror = (event) => {
+          worker.terminate();
+          console.error('MEI validation worker failed:', event.message);
+          resolve(null);
+        };
+        worker.postMessage({ mei: toBeValidated, schema });
       } catch (e) {
-        resolve(['Failed to validate MEI']);
+        console.error('MEI validation failed:', e);
+        resolve(null);
       }
     });
   }
