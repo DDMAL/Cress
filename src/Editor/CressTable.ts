@@ -31,7 +31,6 @@ const changeHooks: TableEvent[] = [
 
 export class CressTable {
   private table: Handsontable;
-  private images: any[] = []; // Array to store images
   private imageTools: ImageTools;
   private meiTools: MeiTools;
   private exportTools: ExportTools;
@@ -56,7 +55,7 @@ export class CressTable {
     this.readOnly = readOnly;
 
     // Initialize Toolss
-    this.imageTools = new ImageTools(this.images, readOnly);
+    this.imageTools = new ImageTools(readOnly);
     this.meiTools = new MeiTools();
     this.exportTools = new ExportTools();
     this.columnTools = new ColumnTools(inputHeader);
@@ -81,15 +80,13 @@ export class CressTable {
     const colWidths = this.columnTools.getColWidths(this.defaultHeader);
     const indices = this.columnTools.getIndices(body).map(String);
 
-    // Process images
-    let inputImgHeader = inputHeader.find(
+    // Check for image data (sizes are measured when images are rendered)
+    const inputImgHeader = inputHeader.find(
       (header) =>
         header.toLowerCase().includes('image') ||
         header.toLowerCase().includes('img'),
     );
-    if (inputImgHeader) {
-      this.imageTools.storeImages(inputImgHeader, body);
-    } else {
+    if (!inputImgHeader) {
       Notification.queueNotification('Failed to extract image data', 'error');
     }
 
@@ -257,7 +254,7 @@ export class CressTable {
           inputHeader,
           body,
           headers,
-          this.images,
+          (value) => this.imageTools.getSize(value),
         );
       });
 

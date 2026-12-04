@@ -1,4 +1,5 @@
 import { saveAs } from 'file-saver';
+import type { ImageSize } from './ImageTools';
 
 export class ExportTools {
   exportToCsv(exportPlugin: any) {
@@ -20,7 +21,7 @@ export class ExportTools {
     inputHeader: string[],
     body: any[],
     headers: string[],
-    images: any[],
+    getImageSize: (value: string) => Promise<ImageSize>,
   ) {
     const ExcelJS = require('exceljs');
     const workbook = new ExcelJS.Workbook();
@@ -39,20 +40,18 @@ export class ExportTools {
           header.includes(headers[j]),
         );
         let cellValue = body[i][inputCurrentHeader];
-        if (headers[j].includes('image')) {
+        if (headers[j].includes('image') && typeof cellValue === 'string') {
           if (cellValue.includes('http') || cellValue.includes('base64')) {
-            cellValue = '';
+            const { width, height } = await getImageSize(cellValue);
             const img = workbook.addImage({
-              base64: body[i][inputCurrentHeader],
+              base64: cellValue,
               extension: 'png',
             });
-            const image = images.find((image) => image.row === i);
-            const width = image.width;
-            const height = image.height;
             worksheet.addImage(img, {
               tl: { col: j, row: i + 1 },
-              ext: { width: width, height: height },
+              ext: { width, height },
             });
+            cellValue = '';
           }
         }
         row.push(cellValue);

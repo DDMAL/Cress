@@ -1,28 +1,62 @@
 import Handsontable from 'handsontable';
 
+/** Display size of an image, in pixels. */
+export type ImageSize = { width: number; height: number };
+
+/** Used until an image's size is known, and for images that fail to load. */
+const FALLBACK_SIZE: ImageSize = { width: 60, height: 40 };
+
+function isImageValue(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    (value.includes('http') || value.includes('base64'))
+  );
+}
+
+/**
+ * Renders the image column.
+ *
+ * Image sizes are cached by the image value itself, not by row index, so
+ * they stay with their image when rows are sorted, moved, inserted or
+ * removed. (Two rows holding the identical image share one size.)
+ */
 export class ImageTools {
-  private images: any[];
+  private sizes = new Map<string, ImageSize>();
+  private loading = new Map<string, Promise<ImageSize>>();
+  private renderScheduled = false;
   private readOnly: boolean;
 
-  constructor(images: any[], readOnly = false) {
-    this.images = images;
+  constructor(readOnly = false) {
     this.readOnly = readOnly;
   }
 
-  // Image Handler Functions
-  storeImages(inputImgHeader: string, body: any[]) {
-    body.forEach((row, rowIndex) => {
-      const value = row[inputImgHeader];
-      if (value && (value.includes('http') || value.includes('base64'))) {
-        this.getImageDimensions(value).then(([width, height]) => {
-          this.images.push({
-            image: value,
-            width,
-            height,
-            row: rowIndex,
-          });
+  /** The display size of an image, measuring it if needed. Never rejects. */
+  getSize(value: string): Promise<ImageSize> {
+    const cached = this.sizes.get(value);
+    if (cached) return Promise.resolve(cached);
+    let pending = this.loading.get(value);
+    if (!pending) {
+      pending = this.getImageDimensions(value)
+        .then(([width, height]) => ({ width, height }))
+        .catch(() => FALLBACK_SIZE)
+        .then((size) => {
+          // A manual resize made while measuring wins.
+          if (!this.sizes.has(value)) this.sizes.set(value, size);
+          this.loading.delete(value);
+          return this.sizes.get(value);
         });
-      }
+      this.loading.set(value, pending);
+    }
+    return pending;
+  }
+
+  /** Re-render once for any number of sizes that arrive together. */
+  private scheduleRender(instance: Handsontable) {
+    if (this.renderScheduled) return;
+    this.renderScheduled = true;
+    requestAnimationFrame(() => {
+      this.renderScheduled = false;
+      if (!instance.isDestroyed) instance.render();
     });
   }
 
@@ -68,7 +102,7 @@ export class ImageTools {
     const trimmed = typeof value === 'string' ? value.trim() : value;
     if (trimmed === '[]' || trimmed === '') value = null;
 
-    if (value && (value.includes('http') || value.includes('base64'))) {
+    if (isImageValue(value)) {
       const container = document.createElement('div');
       container.classList.add('img-cell-container');
 
@@ -76,16 +110,19 @@ export class ImageTools {
       imgContainer.classList.add('img-container');
 
       const img = this.createImageElement(value);
-      const image = this.images.find((image) => image.row === row);
-      img.style.width = image ? `${image.width}px` : '60px';
-      img.style.height = image ? `${image.height}px` : '40px';
+      const size = this.sizes.get(value);
+      if (!size) {
+        this.getSize(value).then(() => this.scheduleRender(instance));
+      }
+      img.style.width = `${(size ?? FALLBACK_SIZE).width}px`;
+      img.style.height = `${(size ?? FALLBACK_SIZE).height}px`;
       imgContainer.appendChild(img);
 
       // Read-only foreign view (#151): show the image but no resize handle and
       // no delete/change buttons, so the cell cannot be mutated.
       if (!this.readOnly) {
         const resizeHandle = this.createResizeHandle();
-        this.makeImageResizable(img, resizeHandle, row);
+        this.makeImageResizable(img, resizeHandle, value);
         imgContainer.appendChild(resizeHandle);
       }
 
@@ -140,11 +177,8 @@ export class ImageTools {
         const reader = new FileReader();
         reader.onload = (e) => {
           const base64String = e.target.result as string;
+          // The renderer measures the new image.
           instance.setDataAtCell(row, col, base64String);
-          instance.render();
-          this.getImageDimensions(base64String).then(([width, height]) => {
-            this.images.push({ image: base64String, width, height, row });
-          });
         };
         reader.readAsDataURL(file);
       }
@@ -182,7 +216,7 @@ export class ImageTools {
   makeImageResizable(
     img: HTMLImageElement,
     resizeHandle: HTMLElement,
-    row: number,
+    value: string,
   ) {
     resizeHandle.addEventListener('mousedown', (event) => {
       event.preventDefault();
@@ -196,11 +230,7 @@ export class ImageTools {
         const newHeight = startHeight + (e.clientY - startY);
         img.style.width = `${newWidth}px`;
         img.style.height = `${newHeight}px`;
-        const image = this.images.find((image) => image.row === row);
-        if (image) {
-          image.width = newWidth;
-          image.height = newHeight;
-        }
+        this.sizes.set(value, { width: newWidth, height: newHeight });
       };
 
       const onMouseUp = () => {
